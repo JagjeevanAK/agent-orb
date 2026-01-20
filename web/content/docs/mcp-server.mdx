@@ -1,0 +1,150 @@
+---
+title: MCP Server
+description: The Model Context Protocol server that bridges browser and Claude Code
+---
+
+# MCP Server
+
+The MCP Server is the core component that exposes browser context to Claude Code through the Model Context Protocol.
+
+## Overview
+
+Located at `packages/browser-mcp/`, the server:
+
+- Runs a WebSocket server for browser extension connections
+- Exposes MCP tools for Claude Code to consume
+- Maintains session state with ring-buffered logs
+- Supports multiple simultaneous browser sessions
+
+## Running the Server
+
+### Development Mode
+
+```bash
+bun run mcp:dev
+```
+
+This runs with file watching for hot reload.
+
+### Production Mode
+
+```bash
+bun run mcp:start
+```
+
+### As MCP Server (stdio)
+
+When configured in Claude Code's MCP settings, the server runs via stdio transport and starts the WebSocket server automatically.
+
+## Configuration
+
+Environment variables:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WEBSOCKET_PORT` | `9876` | Port for extension WebSocket connections |
+
+## Source Files
+
+```
+packages/browser-mcp/src/
+├── index.ts           # MCP server entry point
+├── tools.ts           # Tool definitions and handlers
+├── session-store.ts   # Session state management
+├── websocket-server.ts # WebSocket server for extension
+└── types.ts           # TypeScript interfaces
+```
+
+## Session Store
+
+The session store manages per-tab state:
+
+```typescript
+class SessionStore {
+  // Create/get sessions
+  createSession(sessionId: string): Session;
+  getSession(sessionId: string): Session | undefined;
+  getOrCreateSession(sessionId: string): Session;
+  
+  // Session binding
+  bindClaudeSession(sessionId: string): boolean;
+  unbindClaudeSession(sessionId: string): void;
+  
+  // Context updates
+  updateContext(sessionId: string, partial: Partial<BrowserContext>): void;
+  addConsoleLogs(sessionId: string, logs: ConsoleLog[]): void;
+  submitSelection(sessionId: string, element: SelectedElement, reviewText: string): void;
+  
+  // Agent state
+  setAgentWorking(sessionId: string, working: boolean): void;
+  requestStop(sessionId: string): void;
+  isStopRequested(sessionId: string): boolean;
+}
+```
+
+### Log Buffer
+
+Logs are stored in a ring buffer to prevent unbounded memory growth:
+
+- Max 100 console logs per session
+- Max 100 error logs per session
+- Max 10 pending reviews in queue
+
+## WebSocket Protocol
+
+The server accepts WebSocket connections on the configured port.
+
+### Connection Handshake
+
+```json
+// Extension sends:
+{
+  "type": "session:connect",
+  "sessionId": "abc12345"
+}
+
+// Server responds:
+{
+  "type": "session:bound",
+  "payload": { "sessionId": "abc12345" }
+}
+```
+
+### Message Types
+
+See the [Architecture](/docs/architecture) page for full protocol details.
+
+## Error Handling
+
+The server handles:
+
+- WebSocket disconnections (removes session binding)
+- Invalid message formats (logged, ignored)
+- Missing sessions (creates on demand or returns error)
+
+## Extending the Server
+
+To add new tools, edit `packages/browser-mcp/src/tools.ts`:
+
+```typescript
+// Add to toolDefinitions array
+{
+  name: "browser_myNewTool",
+  description: "Description of what this tool does",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionId: { type: "string" },
+      // ... your parameters
+    },
+    required: ["sessionId"],
+  },
+}
+
+// Add handler in executeToolCall switch
+case "browser_myNewTool": {
+  const sessionId = args.sessionId as string;
+  // ... implementation
+  return { success: true };
+}
+```

@@ -1,0 +1,198 @@
+---
+title: Browser Extension
+description: Chrome extension for element selection and review dialog
+---
+
+# Browser Extension
+
+The browser extension provides the visual interface for selecting elements and communicating with Claude Code.
+
+## Features
+
+### Element Selection Mode
+
+- **Hover Highlight**: Purple outline with tag/class tooltip
+- **Click to Select**: Opens review dialog on click
+- **Non-intrusive**: Only active when enabled
+
+### Review Dialog
+
+When you select an element, a floating dialog appears:
+
+- Shows element preview (tag, classes, text)
+- Text input for your change request
+- Submit sends to MCP server
+- Keyboard shortcuts: `Cmd/Ctrl+Enter` to submit, `Esc` to cancel
+
+### Agent Working Overlay
+
+When Claude Code is processing:
+
+- Full-page semi-transparent overlay blocks clicks
+- Spinner with "Agent is working..." message
+- **Stop Agent** button in top-right corner
+- Auto-hides when agent finishes
+
+### Session Badge
+
+Bottom-right floating badge showing:
+
+- Connection status (green/red dot)
+- Session ID (click to copy)
+
+### Toast Notifications
+
+Feedback for:
+
+- Review submitted
+- Changes applied
+- Agent stopped
+
+## Installation
+
+1. Build the extension:
+   ```bash
+   cd packages/browser-extension
+   bun run build
+   ```
+
+2. Load in Chrome:
+   - Go to `chrome://extensions`
+   - Enable "Developer mode"
+   - Click "Load unpacked"
+   - Select `dist/` folder
+
+## Source Files
+
+```
+packages/browser-extension/
+├── src/
+│   ├── content.ts      # Content script (element picker, overlays)
+│   ├── content.css     # Styles for overlays and dialogs
+│   ├── background.ts   # Service worker (WebSocket, state)
+│   └── popup.ts        # Popup UI logic
+├── popup.html          # Extension popup
+├── manifest.json       # Extension manifest
+└── build.ts            # Build script
+```
+
+## Content Script
+
+The content script (`content.ts`) handles:
+
+### Element Capture
+
+```typescript
+function captureElement(el: Element): SelectedElement {
+  return {
+    selector: generateSelector(el),  // CSS selector path
+    tagName: el.tagName.toLowerCase(),
+    id: el.id,
+    className: el.className,
+    outerHTMLSnippet: el.outerHTML.slice(0, 500),
+    text: el.textContent?.slice(0, 200),
+    boundingRect: el.getBoundingClientRect(),
+    computedStyles: getRelevantStyles(el),
+    ancestorPath: getAncestorPath(el),
+  };
+}
+```
+
+### Console Patching
+
+Intercepts console methods to capture logs:
+
+```typescript
+console.log = (...args) => {
+  originalConsole.log(...args);
+  sendLog("log", args);
+};
+```
+
+### Error Capture
+
+```typescript
+window.onerror = (message, source, lineno, colno, error) => {
+  sendLog("error", { message, source, lineno, colno, stack: error?.stack });
+};
+
+window.onunhandledrejection = (e) => {
+  sendLog("error", { message: `Unhandled rejection: ${e.reason}` });
+};
+```
+
+## Background Script
+
+The background script (`background.ts`) manages:
+
+### WebSocket Connection
+
+- Connects to MCP server on `ws://localhost:9876`
+- Auto-reconnects on disconnect
+- Routes messages between content script and server
+
+### Tab State
+
+Maintains per-tab state:
+
+```typescript
+interface TabState {
+  sessionId: string;
+  isSelectionMode: boolean;
+  logs: ConsoleLog[];
+}
+```
+
+### Screenshot Capture
+
+```typescript
+chrome.tabs.captureVisibleTab({ format: "png" }, (dataUrl) => {
+  // Send to MCP server
+});
+```
+
+## Permissions
+
+The extension requires:
+
+- `activeTab`: Access current tab
+- `scripting`: Inject content scripts
+- `storage`: Store settings
+- `<all_urls>`: Run on any page
+
+## Customization
+
+### Styling
+
+Edit `src/content.css` to customize:
+
+- Highlight color (default: purple `#8b5cf6`)
+- Dialog appearance
+- Overlay opacity
+- Toast position
+
+### WebSocket Port
+
+Change the port in `src/background.ts`:
+
+```typescript
+const WS_URL = "ws://localhost:9876";
+```
+
+Make sure to match the MCP server's `WEBSOCKET_PORT`.
+
+## Development
+
+### Watch Mode
+
+```bash
+bun run ext:watch
+```
+
+After changes, reload the extension in Chrome.
+
+### Debugging
+
+- **Content Script**: Open DevTools on any page, check Console
+- **Background Script**: Go to `chrome://extensions`, click "Service Worker"
+- **Popup**: Right-click extension icon → "Inspect popup"

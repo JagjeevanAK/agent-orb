@@ -1,0 +1,97 @@
+---
+title: Architecture
+description: Understanding the Agent Orb system architecture
+---
+
+# Architecture
+
+Agent Orb consists of three main components that work together to enable browser-to-Claude Code communication.
+
+## System Overview
+
+<Mermaid chart="flowchart LR\n    Ext[Browser Extension] <-->|WebSocket\nPort 9876| MCP[MCP Server]\n    MCP <-->|MCP Protocol\nstdio| CC[Claude Code]" />
+
+## Data Flow
+
+### Selection Flow
+
+<Mermaid chart="sequenceDiagram\n    participant User\n    participant Ext as Chrome Extension\n    participant MCP as MCP Server\n    participant CC as Claude Code\n    User->>Ext: Click Element\n    Ext->>Ext: Show Review Dialog\n    User->>Ext: Submit Review Text\n    Ext->>MCP: POST selection + review + logs\n    MCP->>CC: notifyNewReview(sessionId)\n    CC->>MCP: tool(browser.getLatestContext)\n    MCP->>CC: selectedElement + reviewText + logs" />
+
+### Agent Working Flow
+
+<Mermaid chart="sequenceDiagram\n    participant CC as Claude Code\n    participant MCP as MCP Server\n    participant Ext as Chrome Extension\n    participant User\n    CC->>MCP: tool(browser.setAgentWorking, true)\n    MCP->>Ext: agentWorkingState(true)\n    Ext->>Ext: Show Blocking Overlay\n    CC->>CC: Generate Patch + Apply Edits\n    CC->>MCP: tool(browser.notifyChangesApplied)\n    MCP->>Ext: changes:applied\n    Ext->>Ext: Show Toast\n    CC->>MCP: tool(browser.setAgentWorking, false)\n    MCP->>Ext: agentWorkingState(false)\n    Ext->>Ext: Hide Overlay\n    User->>Ext: Refresh Page" />
+
+## Session Management
+
+Each browser tab maintains its own session:
+
+- **Session ID**: Auto-generated 8-character identifier
+- **Session Binding**: Claude Code binds to a session via `browser_connectSession`
+- **Multi-Session**: Multiple tabs can connect with different session IDs
+
+<Mermaid chart="flowchart TB\n    subgraph MCP[MCP Server]\n        subgraph Store[Session Store]\n            S1[abc123\nURL, Logs, Element]\n            S2[def456\nURL, Logs, Element]\n            S3[ghi789\nURL, Logs, Element]\n        end\n    end\n    T1[Tab 1] --> S1\n    T2[Tab 2] --> S2\n    T3[Tab 3] --> S3" />
+
+## Data Model
+
+### Browser Context
+
+The MCP server maintains context for each session:
+
+```typescript
+interface BrowserContext {
+  sessionId: string;
+  url: string;
+  title: string;
+  viewport: { width: number; height: number };
+  userAgent: string;
+  selectedElement?: SelectedElement;
+  reviewText?: string;
+  consoleLogs: ConsoleLog[];
+  errors: ConsoleLog[];
+  screenshot?: string;
+  agentWorking: boolean;
+  timestamp: number;
+}
+```
+
+### Selected Element
+
+Captured element information:
+
+```typescript
+interface SelectedElement {
+  selector: string;          // CSS selector path
+  tagName: string;           // e.g., "button"
+  id?: string;
+  className?: string;
+  outerHTMLSnippet: string;  // Truncated HTML
+  text: string;              // Text content
+  boundingRect: BoundingRect;
+  computedStyles: Record<string, string>;
+  ancestorPath: string[];    // Parent element chain
+}
+```
+
+## Communication Protocol
+
+### Extension → MCP Server
+
+WebSocket messages from extension:
+
+| Type | Description |
+|------|-------------|
+| `session:connect` | Register session with server |
+| `context:update` | Update page URL/title |
+| `logs:update` | Send new console logs |
+| `selection:submit` | Submit element selection + review |
+| `agent:stop` | Request to stop agent processing |
+
+### MCP Server → Extension
+
+WebSocket messages to extension:
+
+| Type | Description |
+|------|-------------|
+| `session:bound` | Confirm session binding |
+| `agent:working` | Show/hide blocking overlay |
+| `changes:applied` | Show toast notification |

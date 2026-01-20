@@ -1,0 +1,314 @@
+---
+title: MCP Tools
+description: Available MCP tools for Claude Code integration
+---
+
+# MCP Tools
+
+The MCP server exposes these tools for Claude Code to interact with browser sessions.
+
+## Context Tools
+
+### browser_getLatestContext
+
+Get the full browser context including selected element, review text, and logs.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345"
+}
+```
+
+**Output:**
+```json
+{
+  "sessionId": "abc12345",
+  "url": "http://localhost:3000/dashboard",
+  "title": "Dashboard - MyApp",
+  "viewport": { "width": 1920, "height": 1080 },
+  "userAgent": "Mozilla/5.0...",
+  "selectedElement": {
+    "selector": "button.btn-primary",
+    "tagName": "button",
+    "className": "btn btn-primary",
+    "outerHTMLSnippet": "<button class=\"btn btn-primary\">Submit</button>",
+    "text": "Submit",
+    "boundingRect": { "x": 100, "y": 200, "width": 120, "height": 40 },
+    "computedStyles": {
+      "backgroundColor": "rgb(139, 92, 246)",
+      "padding": "8px 16px"
+    },
+    "ancestorPath": ["button.btn-primary", "div.form-actions", "form"]
+  },
+  "reviewText": "Make the button larger and change color to green",
+  "consoleLogs": [...],
+  "errors": [...],
+  "agentWorking": false,
+  "pendingReviewCount": 0,
+  "stopRequested": false,
+  "timestamp": 1705849200000
+}
+```
+
+### browser_awaitSelection
+
+Wait for user to select an element and submit a review. Blocks until selection or timeout.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345",
+  "timeoutMs": 60000
+}
+```
+
+**Output (success):**
+```json
+{
+  "success": true,
+  "element": { ... },
+  "reviewText": "Make this button blue"
+}
+```
+
+**Output (timeout):**
+```json
+{
+  "success": false,
+  "reason": "timeout"
+}
+```
+
+### browser_getConsoleLogs
+
+Get console logs with optional filtering.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345",
+  "filter": "errors",
+  "limit": 20
+}
+```
+
+Filter options: `"all"`, `"errors"`, `"warnings"`, `"logs"`
+
+**Output:**
+```json
+{
+  "logs": [
+    {
+      "type": "error",
+      "message": "TypeError: Cannot read property 'map' of undefined",
+      "timestamp": 1705849200000,
+      "stack": "..."
+    }
+  ]
+}
+```
+
+### browser_getScreenshot
+
+Get the latest screenshot as base64.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345"
+}
+```
+
+**Output:**
+```json
+{
+  "screenshot": "data:image/png;base64,iVBORw0KGgo...",
+  "timestamp": 1705849200000
+}
+```
+
+### browser_clearSession
+
+Clear all stored data for a session.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345"
+}
+```
+
+**Output:**
+```json
+{
+  "success": true
+}
+```
+
+## Session Management
+
+### browser_listSessions
+
+List all active browser sessions.
+
+**Input:** None required
+
+**Output:**
+```json
+{
+  "sessions": [
+    {
+      "sessionId": "abc12345",
+      "url": "http://localhost:3000",
+      "bound": true,
+      "hasReview": true
+    },
+    {
+      "sessionId": "def67890",
+      "url": "http://localhost:3001",
+      "bound": false,
+      "hasReview": false
+    }
+  ]
+}
+```
+
+### browser_connectSession
+
+Bind Claude Code to a browser session.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345"
+}
+```
+
+**Output:**
+```json
+{
+  "success": true,
+  "sessionId": "abc12345"
+}
+```
+
+### browser_disconnectSession
+
+Unbind from a browser session.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345"
+}
+```
+
+**Output:**
+```json
+{
+  "success": true
+}
+```
+
+## Agent State
+
+### browser_setAgentWorking
+
+Tell the browser to show/hide the blocking overlay.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345",
+  "working": true
+}
+```
+
+**Output:**
+```json
+{
+  "success": true,
+  "working": true
+}
+```
+
+### browser_notifyChangesApplied
+
+Send a toast notification that changes were applied.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345",
+  "summary": "Updated button styles in Button.tsx"
+}
+```
+
+**Output:**
+```json
+{
+  "success": true
+}
+```
+
+### browser_checkStopRequested
+
+Check if user clicked the Stop Agent button.
+
+**Input:**
+```json
+{
+  "sessionId": "abc12345"
+}
+```
+
+**Output:**
+```json
+{
+  "stopRequested": false
+}
+```
+
+## Usage Example
+
+Here's a typical workflow in Claude Code:
+
+```typescript
+// 1. List available sessions
+const sessions = await browser_listSessions();
+
+// 2. Connect to a session
+await browser_connectSession({ sessionId: "abc12345" });
+
+// 3. Wait for user selection
+const review = await browser_awaitSelection({ 
+  sessionId: "abc12345",
+  timeoutMs: 120000 
+});
+
+if (review.success) {
+  // 4. Show working overlay
+  await browser_setAgentWorking({ sessionId: "abc12345", working: true });
+  
+  // 5. Get full context
+  const context = await browser_getLatestContext({ sessionId: "abc12345" });
+  
+  // 6. Process and apply changes...
+  
+  // 7. Check if user requested stop
+  const { stopRequested } = await browser_checkStopRequested({ sessionId: "abc12345" });
+  if (stopRequested) {
+    // Abort gracefully
+  }
+  
+  // 8. Notify completion
+  await browser_notifyChangesApplied({ 
+    sessionId: "abc12345", 
+    summary: "Updated button color" 
+  });
+  
+  // 9. Hide overlay
+  await browser_setAgentWorking({ sessionId: "abc12345", working: false });
+}
+```

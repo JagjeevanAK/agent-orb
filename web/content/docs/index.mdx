@@ -1,0 +1,67 @@
+---
+title: Introduction
+description: Agent Orb - Browser plugin for Claude Code that enables visual element selection and AI-powered code changes.
+---
+
+# Agent Orb
+
+A browser plugin system that enables **Claude Code** to interact with web pages through element selection and review dialogs.
+
+## What is Agent Orb?
+
+Agent Orb bridges the gap between your browser and Claude Code, allowing you to:
+
+- **Select any element** on a webpage with a visual picker
+- **Describe changes** you want in natural language
+- **Let the AI apply changes** directly to your codebase
+- **See results instantly** after page refresh
+
+## Key Features
+
+- **[Element Selection](/docs/browser-extension)** - Click any element on a webpage to select it with a beautiful hover highlight
+- **[Review Dialog](/docs/browser-extension)** - Describe what changes you want in a popup dialog  
+- **[Agent Working Mode](/docs/browser-extension)** - Blocking overlay while agent processes your changes
+- **[MCP Tools](/docs/mcp-tools)** - Full set of tools for Claude Code to interact with browser context
+
+## How It Works
+
+```
+Browser Extension  <-->  WebSocket  <-->  MCP Server  <-->  Claude Code
+```
+
+1. **Browser Extension** captures element selections and console logs
+2. **WebSocket** provides real-time communication between extension and server
+3. **MCP Server** exposes tools to Claude Code for fetching context
+4. **Claude Code** uses the context to understand and apply code changes
+
+## Quick Start
+
+Get started in minutes:
+
+```bash
+# Clone the repository
+git clone https://github.com/JagjeevanAK/agent-orb.git
+cd agent-orb
+
+# Install dependencies
+bun install
+cd packages/browser-mcp && bun install
+cd ../browser-extension && bun install
+
+# Build the extension
+cd ../.. && bun run ext:build
+```
+
+Then load the extension in Chrome and configure your MCP server. See the [Getting Started](/docs/getting-started) guide for full instructions.
+
+## Architecture Overview
+
+```
+agent-orb/
+├── packages/
+│   ├── browser-mcp/          # MCP server (Node/TS)
+│   └── browser-extension/    # Chrome extension
+└── .claude-plugin/           # Claude Code plugin manifest
+```
+
+Ready to get started? Head to the [Getting Started](/docs/getting-started) guide.

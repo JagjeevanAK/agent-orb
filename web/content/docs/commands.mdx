@@ -1,0 +1,205 @@
+---
+title: Commands
+description: Claude Code slash commands for Agent Orb
+---
+
+# Commands
+
+Agent Orb provides slash commands for convenient interaction in Claude Code.
+
+## Available Commands
+
+| Command | Description |
+|---------|-------------|
+| `/ui:connect [sessionId]` | Connect to a browser session |
+| `/ui:status` | Show current connection status |
+| `/ui:inspect` | Fetch and display current context |
+| `/ui:fix` | Auto-apply code changes based on review |
+| `/ui:restyle` | Focus on CSS/Tailwind adjustments |
+| `/ui:watch` | Enter continuous review processing mode |
+| `/ui:disconnect` | Disconnect from browser session |
+
+## Command Details
+
+### /ui:connect
+
+Connect Claude Code to a browser session.
+
+```
+/ui:connect abc12345
+```
+
+If no session ID is provided, lists available sessions:
+
+```
+/ui:connect
+
+Available sessions:
+- abc12345 (http://localhost:3000) - has pending review
+- def67890 (http://localhost:3001) - idle
+```
+
+### /ui:status
+
+Show the current session status:
+
+```
+/ui:status
+
+Connected to session: abc12345
+URL: http://localhost:3000/dashboard
+Has selection: Yes
+Review text: "Make the button larger"
+Pending reviews: 1
+Agent working: No
+```
+
+### /ui:inspect
+
+Fetch and display the current browser context:
+
+```
+/ui:inspect
+
+Session: abc12345
+URL: http://localhost:3000/dashboard
+
+Selected Element:
+  Tag: button
+  Selector: button.btn-primary
+  Classes: btn btn-primary
+  Text: "Submit Order"
+
+Review Request:
+  "Make this button larger and change the color to green"
+
+Recent Errors (3):
+  1. TypeError: Cannot read property 'map' of undefined
+  2. Failed to fetch: /api/products
+  3. ...
+```
+
+### /ui:fix
+
+The main workflow command. Fetches context, locates code, and applies changes:
+
+```
+/ui:fix
+```
+
+This command:
+1. Shows the "Agent is working" overlay
+2. Fetches full context (element, review, logs)
+3. Searches codebase for matching component
+4. Generates and applies code changes
+5. Notifies browser with summary
+6. Hides the overlay
+
+### /ui:restyle
+
+Similar to `/ui:fix` but focuses specifically on styling:
+
+```
+/ui:restyle
+```
+
+Optimized for:
+- Tailwind class adjustments
+- CSS property changes
+- Shadcn component variants
+- Spacing and layout fixes
+
+### /ui:watch
+
+Enter watch mode for continuous processing:
+
+```
+/ui:watch
+```
+
+In watch mode:
+- Agent automatically processes reviews as they come in
+- Reviews are queued if agent is busy
+- Type `stop` or press Ctrl+C to exit watch mode
+
+### /ui:disconnect
+
+Disconnect from the current browser session:
+
+```
+/ui:disconnect
+
+Disconnected from session abc12345
+```
+
+## Workflow Examples
+
+### Basic Fix Workflow
+
+```
+> /ui:connect abc12345
+Connected to session abc12345
+
+> /ui:inspect
+[Shows current selection and review]
+
+> /ui:fix
+[Agent processes and applies changes]
+Changes applied: Updated button size in Button.tsx
+```
+
+### Watch Mode Workflow
+
+```
+> /ui:connect abc12345
+Connected to session abc12345
+
+> /ui:watch
+Entering watch mode. Waiting for reviews...
+
+[User selects element and submits review in browser]
+
+Processing review: "Make header sticky"
+Applying changes...
+Done: Added position:sticky to Header.tsx
+
+[User submits another review]
+
+Processing review: "Increase font size"
+Applying changes...
+Done: Updated fontSize in globals.css
+
+> stop
+Exiting watch mode.
+```
+
+### Troubleshooting Commands
+
+```
+> /ui:status
+[Check connection and pending reviews]
+
+> /ui:inspect  
+[See what element is selected and review text]
+
+> /ui:disconnect
+> /ui:connect abc12345
+[Reconnect if issues]
+```
+
+## Command Configuration
+
+Commands are defined in `.claude-plugin/plugin.json`:
+
+```json
+{
+  "commands": [
+    {
+      "name": "ui:connect",
+      "description": "Bind this Claude Code session to a browser session",
+      "args": "[sessionId]"
+    },
+    ...
+  ]
+}
+```

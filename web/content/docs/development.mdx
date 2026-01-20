@@ -1,0 +1,252 @@
+---
+title: Development
+description: Guide for contributing to Agent Orb
+---
+
+# Development
+
+This guide covers setting up a development environment and contributing to Agent Orb.
+
+## Development Setup
+
+### Prerequisites
+
+- [Bun](https://bun.sh) v1.0+
+- Node.js 18+ (for some tooling)
+- Chrome or Chromium browser
+
+### Clone and Install
+
+```bash
+git clone https://github.com/JagjeevanAK/agent-orb.git
+cd agent-orb
+
+# Install all dependencies
+bun install
+cd packages/browser-mcp && bun install
+cd ../browser-extension && bun install
+cd ../..
+```
+
+## Running in Development
+
+### MCP Server
+
+```bash
+# Watch mode with hot reload
+bun run mcp:dev
+
+# Or directly
+cd packages/browser-mcp
+bun run --watch src/index.ts
+```
+
+### Browser Extension
+
+```bash
+# Build once
+bun run ext:build
+
+# Or watch mode
+bun run ext:watch
+```
+
+After changes, reload the extension in Chrome (`chrome://extensions` → Reload).
+
+## Project Structure
+
+```
+agent-orb/
+├── packages/
+│   ├── browser-mcp/          # MCP server
+│   │   ├── src/
+│   │   │   ├── index.ts      # Entry point
+│   │   │   ├── tools.ts      # MCP tool definitions
+│   │   │   ├── session-store.ts
+│   │   │   ├── websocket-server.ts
+│   │   │   └── types.ts
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   │
+│   └── browser-extension/    # Chrome extension
+│       ├── src/
+│       │   ├── content.ts    # Content script
+│       │   ├── content.css   # Overlay styles
+│       │   ├── background.ts # Service worker
+│       │   └── popup.ts      # Popup UI
+│       ├── manifest.json
+│       ├── popup.html
+│       ├── build.ts
+│       └── package.json
+│
+├── .claude-plugin/           # Claude Code plugin
+│   └── plugin.json
+│
+├── web/                      # Documentation site
+│   ├── app/
+│   ├── content/docs/
+│   └── package.json
+│
+└── package.json              # Root workspace
+```
+
+## Adding New MCP Tools
+
+1. **Define the tool** in `packages/browser-mcp/src/tools.ts`:
+
+```typescript
+// Add to toolDefinitions array
+{
+  name: "browser_myNewTool",
+  description: "What this tool does",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionId: { type: "string", description: "Session ID" },
+      myParam: { type: "string", description: "My parameter" },
+    },
+    required: ["sessionId", "myParam"],
+  },
+}
+```
+
+2. **Implement the handler** in `executeToolCall`:
+
+```typescript
+case "browser_myNewTool": {
+  const sessionId = args.sessionId as string;
+  const myParam = args.myParam as string;
+  
+  const session = sessionStore.getSession(sessionId);
+  if (!session) {
+    return { error: `Session ${sessionId} not found` };
+  }
+  
+  // Your implementation
+  return { success: true, result: "..." };
+}
+```
+
+3. **Update types** if needed in `types.ts`
+
+## Adding Extension Features
+
+### Content Script Changes
+
+Edit `packages/browser-extension/src/content.ts`:
+
+```typescript
+// Add message handler
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  switch (message.type) {
+    case "MY_NEW_ACTION":
+      // Handle action
+      sendResponse({ success: true });
+      break;
+  }
+  return true;
+});
+```
+
+### Background Script Changes
+
+Edit `packages/browser-extension/src/background.ts`:
+
+```typescript
+// Add WebSocket message handler
+function handleServerMessage(message: { type: string; payload?: unknown }): void {
+  switch (message.type) {
+    case "my:newEvent":
+      // Handle event
+      break;
+  }
+}
+```
+
+### Styling Changes
+
+Edit `packages/browser-extension/src/content.css`:
+
+```css
+/* Add new styles */
+#agent-orb-my-element {
+  /* styles */
+}
+```
+
+## Testing
+
+### Manual Testing
+
+1. Start MCP server: `bun run mcp:dev`
+2. Build and load extension
+3. Open a test page (e.g., `localhost:3000`)
+4. Test element selection and review flow
+
+### Testing WebSocket
+
+Use `wscat` to test WebSocket messages:
+
+```bash
+# Install wscat
+npm install -g wscat
+
+# Connect
+wscat -c ws://localhost:9876
+
+# Send test message
+{"type":"session:connect","sessionId":"test123"}
+```
+
+## Code Style
+
+- TypeScript strict mode enabled
+- Functional programming patterns preferred
+- Descriptive variable names with auxiliary verbs
+- No classes unless necessary
+
+## Debugging
+
+### MCP Server
+
+```bash
+# Logs go to stderr
+bun run mcp:dev 2>&1 | tee mcp.log
+```
+
+### Extension Content Script
+
+1. Open DevTools on target page
+2. Check Console for `[AgentOrb]` prefixed logs
+3. Use Sources panel to set breakpoints
+
+### Extension Background Script
+
+1. Go to `chrome://extensions`
+2. Find Agent Orb
+3. Click "Service Worker" to open DevTools
+
+### Extension Popup
+
+1. Click extension icon to open popup
+2. Right-click popup → "Inspect"
+
+## Common Issues
+
+### WebSocket Connection Failed
+
+- Check MCP server is running
+- Verify port 9876 is free: `lsof -i :9876`
+- Check browser console for errors
+
+### Extension Not Loading
+
+- Check for manifest.json errors
+- Verify all files exist in `dist/`
+- Check Chrome's extension error page
+
+### MCP Tools Not Available
+
+- Restart Claude Code after config changes
+- Verify MCP config path is correct
+- Check MCP server starts without errors

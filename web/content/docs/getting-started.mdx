@@ -1,0 +1,130 @@
+---
+title: Getting Started
+description: Set up Agent Orb in your development environment
+---
+
+# Getting Started
+
+This guide will help you set up Agent Orb to connect your browser to Claude Code.
+
+## Prerequisites
+
+Before you begin, make sure you have:
+
+- [Bun](https://bun.sh) runtime installed
+- Chrome or Chromium-based browser
+- Claude Code with MCP support
+
+## Installation
+
+### 1. Clone and Install
+
+```bash
+git clone https://github.com/JagjeevanAK/agent-orb.git
+cd agent-orb
+
+# Install root dependencies
+bun install
+
+# Install MCP server dependencies
+cd packages/browser-mcp && bun install
+
+# Install extension dependencies  
+cd ../browser-extension && bun install
+```
+
+### 2. Build the Extension
+
+```bash
+# From root directory
+bun run ext:build
+```
+
+This creates the extension bundle at `packages/browser-extension/dist/`.
+
+### 3. Load Extension in Chrome
+
+1. Open Chrome and navigate to `chrome://extensions`
+2. Enable **Developer mode** (toggle in top-right)
+3. Click **Load unpacked**
+4. Select the `packages/browser-extension/dist` folder
+
+You should see the Agent Orb extension icon appear in your toolbar.
+
+### 4. Configure MCP Server
+
+Add the MCP server to your Claude Code configuration. Add this to your MCP config file:
+
+```json
+{
+  "mcpServers": {
+    "browser": {
+      "command": "bun",
+      "args": ["run", "/path/to/agent-orb/packages/browser-mcp/src/index.ts"],
+      "env": {
+        "WEBSOCKET_PORT": "9876"
+      }
+    }
+  }
+}
+```
+
+Replace `/path/to/agent-orb` with your actual path.
+
+### 5. Start the MCP Server
+
+You can either:
+
+**Option A:** Let Claude Code start it automatically (if configured as above)
+
+**Option B:** Start manually:
+
+```bash
+bun run mcp:start
+```
+
+## Verify Setup
+
+1. **Check Extension Connection**
+   - Click the Agent Orb extension icon
+   - You should see "Connected" status with a session ID
+
+2. **Test in Claude Code**
+   - Start Claude Code
+   - Use the `browser_listSessions` tool to see connected sessions
+
+## First Usage
+
+1. **Select an Element**
+   - Click the extension icon → "Select Element"
+   - Hover over elements to highlight them
+   - Click an element to select it
+
+2. **Submit a Review**
+   - In the review dialog, type your change request
+   - Example: "Make this button larger and change color to blue"
+   - Click "Submit to Agent"
+
+3. **Connect in Claude Code**
+   - Copy your session ID from the extension badge
+   - Use `browser_connectSession` tool with your session ID
+   - Use `browser_getLatestContext` to see the selected element
+
+## Troubleshooting
+
+### Extension shows "Disconnected"
+
+- Make sure the MCP server is running
+- Check that port 9876 is not blocked
+- Try reloading the extension
+
+### Claude Code can't find sessions
+
+- Verify the MCP server is running with `bun run mcp:start`
+- Check the WebSocket is listening on the correct port
+- Restart Claude Code after MCP config changes
+
+### No element highlight on hover
+
+- Make sure selection mode is enabled (click "Select Element")
+- Some websites may block content scripts - try on localhost

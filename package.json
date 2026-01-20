@@ -1,7 +1,16 @@
 {
   "name": "agent-orb",
-  "module": "src/index.ts",
   "type": "module",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "mcp:dev": "bun run --cwd packages/browser-mcp dev",
+    "mcp:start": "bun run --cwd packages/browser-mcp start",
+    "ext:build": "bun run --cwd packages/browser-extension build",
+    "ext:watch": "bun run --cwd packages/browser-extension watch"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },

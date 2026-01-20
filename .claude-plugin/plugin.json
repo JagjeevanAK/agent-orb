@@ -1,0 +1,46 @@
+{
+  "name": "agent-orb",
+  "version": "0.1.0",
+  "description": "Browser element selection and review plugin for Claude Code",
+  "mcp_servers": [
+    {
+      "name": "browser",
+      "command": "bun",
+      "args": ["run", "packages/browser-mcp/src/index.ts"],
+      "env": {
+        "WEBSOCKET_PORT": "9876"
+      }
+    }
+  ],
+  "commands": [
+    {
+      "name": "ui:connect",
+      "description": "Bind this Claude Code session to a browser session. If no sessionId provided, lists available sessions.",
+      "args": "[sessionId]"
+    },
+    {
+      "name": "ui:status",
+      "description": "Show current session status, connected browser URL, pending reviews."
+    },
+    {
+      "name": "ui:inspect",
+      "description": "Fetch and print latest selected element + review text + logs."
+    },
+    {
+      "name": "ui:fix",
+      "description": "Fetch context, locate relevant code, auto-apply edits, notify browser, then summarize changes."
+    },
+    {
+      "name": "ui:restyle",
+      "description": "Focus on Tailwind/Shadcn class adjustments based on selection + review."
+    },
+    {
+      "name": "ui:watch",
+      "description": "Enter watch mode: agent automatically processes incoming reviews as user submits them."
+    },
+    {
+      "name": "ui:disconnect",
+      "description": "Unbind from current browser session."
+    }
+  ]
+}

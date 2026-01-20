@@ -1,0 +1,16 @@
+{
+  "name": "@agent-orb/browser-extension",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "bun run build.ts",
+    "watch": "bun run build.ts --watch"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/chrome": "^0.0.280"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}
